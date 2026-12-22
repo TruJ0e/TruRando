@@ -24,6 +24,8 @@ const results = document.querySelector('#results');
 const shout = document.querySelector('#shuffleShout');
 const randomizeButton = document.querySelector('#randomizeButton');
 
+let celebrate = () => {};
+
 if (!reduceMotion && canvas && results) {
   const ctx = canvas.getContext('2d');
   let particles = [];
@@ -89,26 +91,17 @@ if (!reduceMotion && canvas && results) {
     }
   };
 
-  const celebrate = () => {
+  celebrate = () => {
     const w = window.innerWidth;
     burst(w / 2, window.innerHeight * 0.18, 90);
     burst(w * 0.2, window.innerHeight * 0.3, 35);
     burst(w * 0.8, window.innerHeight * 0.3, 35);
   };
-
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      if (mutation.addedNodes.length > 0) {
-        celebrate();
-        break;
-      }
-    }
-  });
-  observer.observe(results, { childList: true });
 }
 
 const sayShout = () => {
   if (!shout) return;
+  shout.hidden = false;
   shout.textContent = SHOUTS[(Math.random() * SHOUTS.length) | 0];
   shout.classList.remove('bounce');
   void shout.offsetWidth;
@@ -123,12 +116,16 @@ const rollDice = () => {
   window.setTimeout(() => randomizeButton.classList.remove('rolling'), 700);
 };
 
-for (const id of ['#randomizeButton', '#rerollAllButton', '#rerollMembersButton', '#rerollTopicsButton']) {
-  const button = document.querySelector(id);
-  if (button) {
-    button.addEventListener('click', () => {
-      rollDice();
-      sayShout();
-    });
-  }
+if (results) {
+  const observer = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.addedNodes.length > 0) {
+        rollDice();
+        sayShout();
+        celebrate();
+        break;
+      }
+    }
+  });
+  observer.observe(results, { childList: true });
 }

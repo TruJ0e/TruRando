@@ -107,6 +107,26 @@ function clearError() {
   errorMessage.hidden = true;
 }
 
+function clearResults() {
+  currentResults = [];
+  lastRun = null;
+  resultsContainer.replaceChildren();
+  resultsSection.hidden = true;
+  resultsSummary.textContent = '';
+}
+
+function clearShout() {
+  shuffleShout.textContent = '';
+  shuffleShout.classList.remove('bounce');
+  shuffleShout.hidden = true;
+}
+
+function showValidationError(message) {
+  clearResults();
+  clearShout();
+  showError(message);
+}
+
 async function flashButton(button, temporaryText) {
   const originalText = button.textContent;
   button.textContent = temporaryText;
@@ -197,13 +217,8 @@ function clearWorkingData() {
   document.querySelector('input[name="groupMode"][value="groups"]').checked = true;
   allowTopicReuse.checked = false;
   rosterImage.value = '';
-  currentResults = [];
-  lastRun = null;
-  resultsContainer.replaceChildren();
-  resultsSection.hidden = true;
-  resultsSummary.textContent = '';
-  shuffleShout.textContent = '';
-  shuffleShout.classList.remove('bounce');
+  clearResults();
+  clearShout();
   ocrStatus.textContent = 'Choose a clear photo of a roster. OCR runs only on this device.';
   ocrStatus.classList.remove('status-success');
   clearError();
@@ -279,7 +294,7 @@ randomizeButton.addEventListener('click', () => {
   try {
     runAll();
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -287,7 +302,7 @@ rerollAllButton.addEventListener('click', () => {
   try {
     runAll({ scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -303,7 +318,7 @@ rerollMembersButton.addEventListener('click', () => {
     }));
     renderResults(currentResults, { scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -316,7 +331,7 @@ rerollTopicsButton.addEventListener('click', () => {
     currentResults = assignTopics(membersOnly, lastRun.topics, lastRun.allowReuse);
     renderResults(currentResults, { scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
