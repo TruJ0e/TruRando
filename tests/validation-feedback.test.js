@@ -148,8 +148,9 @@ function setupDom() {
   byId.get('#imagePanel').hidden = true;
 
   let confettiBursts = 0;
+  let canvasClears = 0;
   const ctx = {
-    clearRect() {},
+    clearRect() { canvasClears += 1; },
     save() {},
     translate() {},
     rotate() {},
@@ -199,14 +200,29 @@ function setupDom() {
     }
   };
 
+  // Timers and animation frames never fire on their own, so a roll's confetti
+  // frame and 'rolling' timeout stay "active" until the app cancels them.
+  const pendingFrames = new Set();
+  const pendingTimeouts = new Set();
+  let nextHandle = 1;
   const windowMock = {
     innerWidth: 1024,
     innerHeight: 768,
     location: 'https://trurando.trujoedigital.com/',
     matchMedia: () => ({ matches: false }),
     addEventListener() {},
-    setTimeout: () => 1,
-    requestAnimationFrame: () => 1,
+    setTimeout: () => {
+      const handle = nextHandle++;
+      pendingTimeouts.add(handle);
+      return handle;
+    },
+    clearTimeout: (handle) => { pendingTimeouts.delete(handle); },
+    requestAnimationFrame: () => {
+      const handle = nextHandle++;
+      pendingFrames.add(handle);
+      return handle;
+    },
+    cancelAnimationFrame: (handle) => { pendingFrames.delete(handle); },
     print() {}
   };
   windowMock.top = windowMock;
@@ -218,24 +234,65 @@ function setupDom() {
     sizeRadio,
     documentMock,
     windowMock,
+    pendingFrames,
+    pendingTimeouts,
+    getCanvasClears: () => canvasClears,
     getConfettiBursts: () => confettiBursts,
     resetConfettiBursts: () => { confettiBursts = 0; }
   };
 }
 
-test('validation error clears success quip and hides stale results on group-size 0', async () => {
+// ES modules load once per process, so every test shares one mock DOM and
+// installs it as the global window/document while it runs.
+const env = setupDom();
+
+async function withEnv(fn) {
   const origWindow = globalThis.window;
   const origDocument = globalThis.document;
   const origMutationObserver = globalThis.MutationObserver;
-
-  const env = setupDom();
   globalThis.window = env.windowMock;
   globalThis.document = env.documentMock;
   globalThis.MutationObserver = MockMutationObserver;
-
   try {
     await import('../js/app.js');
     await import('../js/confetti.js');
+    await fn();
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.document = origDocument;
+    globalThis.MutationObserver = origMutationObserver;
+  }
+}
+
+async function validRoll() {
+  env.byId.get('#names').value = 'Alice\nBob\nCara\nDan\nEli\nFay';
+  env.byId.get('#topics').value = 'Moon\nSun\nStars';
+  env.groupsRadio.checked = false;
+  env.sizeRadio.checked = true;
+  env.byId.get('#groupValue').value = '2';
+  env.byId.get('#randomizeButton').click();
+  await flushMicrotasks();
+  assert.equal(env.byId.get('#errorMessage').hidden, true);
+  assert.equal(env.byId.get('#results').children.length, 3);
+}
+
+function assertCelebrationStopped(label) {
+  const randomizeButton = env.byId.get('#randomizeButton');
+  assert.equal(env.pendingFrames.size, 0, `${label}: confetti animation frame must be cancelled`);
+  assert.equal(env.pendingTimeouts.size, 0, `${label}: pending rolling timeout must be cancelled`);
+  assert.equal(randomizeButton.classList.contains('rolling'), false, `${label}: dice must stop rolling`);
+}
+
+function assertErrorClearedResults(label, message) {
+  assert.equal(env.byId.get('#errorMessage').hidden, false, label);
+  assert.equal(env.byId.get('#errorMessage').textContent, message, label);
+  assert.equal(env.byId.get('#resultsSection').hidden, true, `${label}: stale results hidden`);
+  assert.equal(env.byId.get('#results').children.length, 0, `${label}: stale cards cleared`);
+  assert.equal(env.byId.get('#shuffleShout').hidden, true, `${label}: no success quip`);
+}
+
+test('validation error clears success quip and hides stale results on group-size 0', async () => {
+  await withEnv(async () => {
 
     const names = env.byId.get('#names');
     const groupValue = env.byId.get('#groupValue');
@@ -306,9 +363,80 @@ test('validation error clears success quip and hides stale results on group-size
     assert.equal(shuffleShout.hidden, true);
     assert.equal(resultsSection.hidden, true);
     assert.equal(results.children.length, 0);
-  } finally {
-    globalThis.window = origWindow;
-    globalThis.document = origDocument;
-    globalThis.MutationObserver = origMutationObserver;
-  }
+  });
+});
+
+test('validation error during an active roll cancels confetti and the dice roll', async () => {
+  await withEnv(async () => {
+    await validRoll();
+    const randomizeButton = env.byId.get('#randomizeButton');
+    assert.ok(env.pendingFrames.size > 0, 'valid roll should leave a confetti frame running');
+    assert.ok(env.pendingTimeouts.size > 0, 'valid roll should leave the rolling timeout pending');
+    assert.equal(randomizeButton.classList.contains('rolling'), true);
+
+    const clearsBefore = env.getCanvasClears();
+    env.resetConfettiBursts();
+    env.byId.get('#groupValue').value = '0';
+    randomizeButton.click();
+    await flushMicrotasks();
+
+    assertErrorClearedResults('randomize error', 'Group setting must be a whole number greater than 0.');
+    assertCelebrationStopped('randomize error');
+    assert.ok(env.getCanvasClears() > clearsBefore, 'canvas must be cleared');
+    assert.equal(env.getConfettiBursts(), 0, 'no confetti drawn for cleared results');
+  });
+});
+
+for (const [label, buttonId] of [
+  ['Reroll members', '#rerollMembersButton'],
+  ['Reroll topics', '#rerollTopicsButton']
+]) {
+  test(`${label} error clears results and stops an active celebration`, async (t) => {
+    await withEnv(async () => {
+      await validRoll();
+      assert.ok(env.pendingFrames.size > 0);
+      assert.equal(env.byId.get('#randomizeButton').classList.contains('rolling'), true);
+
+      // Force the reroll's randomness step to fail so its catch path runs.
+      t.mock.method(globalThis.crypto, 'getRandomValues', () => {
+        throw new Error(`${label} failed.`);
+      });
+      env.resetConfettiBursts();
+      env.byId.get(buttonId).click();
+      await flushMicrotasks();
+      t.mock.restoreAll();
+
+      assertErrorClearedResults(label, `${label} failed.`);
+      assertCelebrationStopped(label);
+      assert.equal(env.getConfettiBursts(), 0, `${label}: no confetti for cleared results`);
+    });
+  });
+}
+
+test('copy failure keeps results visible', async (t) => {
+  await withEnv(async () => {
+    await validRoll();
+    const origNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async () => { throw new Error('denied'); } } }
+    });
+    const origCreate = env.documentMock.createElement;
+    env.documentMock.createElement = () => {
+      throw new Error('legacy copy unavailable');
+    };
+    try {
+      env.byId.get('#copyButton').click();
+      await flushMicrotasks();
+    } finally {
+      env.documentMock.createElement = origCreate;
+      if (origNavigator) Object.defineProperty(globalThis, 'navigator', origNavigator);
+      else delete globalThis.navigator;
+    }
+
+    assert.equal(env.byId.get('#errorMessage').hidden, false);
+    assert.equal(env.byId.get('#errorMessage').textContent, 'Copy was blocked by the browser. Use Export TXT instead.');
+    assert.equal(env.byId.get('#resultsSection').hidden, false, 'copy failure must keep results visible');
+    assert.equal(env.byId.get('#results').children.length, 3, 'copy failure must keep group cards');
+  });
 });

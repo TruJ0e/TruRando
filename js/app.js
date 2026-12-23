@@ -11,6 +11,7 @@ import {
 } from './randomizer.js';
 import { copyText, downloadText, groupToText, groupsToCsv, groupsToText } from './export.js';
 import { extractNamesFromImage } from './ocr.js';
+import { stopCelebration } from './confetti.js';
 
 const namesInput = document.querySelector('#names');
 const topicsInput = document.querySelector('#topics');
@@ -122,6 +123,7 @@ function clearShout() {
 }
 
 function showValidationError(message) {
+  stopCelebration();
   clearResults();
   clearShout();
   showError(message);

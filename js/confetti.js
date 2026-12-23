@@ -25,6 +25,8 @@ const shout = document.querySelector('#shuffleShout');
 const randomizeButton = document.querySelector('#randomizeButton');
 
 let celebrate = () => {};
+let stopConfetti = () => {};
+let rollTimer = 0;
 
 if (!reduceMotion && canvas && results) {
   const ctx = canvas.getContext('2d');
@@ -91,6 +93,13 @@ if (!reduceMotion && canvas && results) {
     }
   };
 
+  stopConfetti = () => {
+    if (rafId) window.cancelAnimationFrame(rafId);
+    rafId = 0;
+    particles = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
   celebrate = () => {
     const w = window.innerWidth;
     burst(w / 2, window.innerHeight * 0.18, 90);
@@ -113,11 +122,29 @@ const rollDice = () => {
   randomizeButton.classList.remove('rolling');
   void randomizeButton.offsetWidth;
   randomizeButton.classList.add('rolling');
-  window.setTimeout(() => randomizeButton.classList.remove('rolling'), 700);
+  if (rollTimer) window.clearTimeout(rollTimer);
+  rollTimer = window.setTimeout(() => {
+    rollTimer = 0;
+    randomizeButton.classList.remove('rolling');
+  }, 700);
 };
+
+// Called when a validation error (or a reset) clears the results: stop any
+// celebration still running from the previous valid roll.
+export function stopCelebration() {
+  stopConfetti();
+  if (rollTimer) window.clearTimeout(rollTimer);
+  rollTimer = 0;
+  if (randomizeButton) randomizeButton.classList.remove('rolling');
+}
 
 if (results) {
   const observer = new MutationObserver((mutations) => {
+    // Results cleared (validation error or reset): never celebrate them.
+    if (results.children.length === 0) {
+      stopCelebration();
+      return;
+    }
     for (const mutation of mutations) {
       if (mutation.addedNodes.length > 0) {
         rollDice();
