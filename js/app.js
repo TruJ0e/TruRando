@@ -11,6 +11,7 @@ import {
 } from './randomizer.js';
 import { copyText, downloadText, groupToText, groupsToCsv, groupsToText } from './export.js';
 import { extractNamesFromImage } from './ocr.js';
+import { stopCelebration } from './confetti.js';
 
 const namesInput = document.querySelector('#names');
 const topicsInput = document.querySelector('#topics');
@@ -107,6 +108,27 @@ function clearError() {
   errorMessage.hidden = true;
 }
 
+function clearResults() {
+  currentResults = [];
+  lastRun = null;
+  resultsContainer.replaceChildren();
+  resultsSection.hidden = true;
+  resultsSummary.textContent = '';
+}
+
+function clearShout() {
+  shuffleShout.textContent = '';
+  shuffleShout.classList.remove('bounce');
+  shuffleShout.hidden = true;
+}
+
+function showValidationError(message) {
+  stopCelebration();
+  clearResults();
+  clearShout();
+  showError(message);
+}
+
 async function flashButton(button, temporaryText) {
   const originalText = button.textContent;
   button.textContent = temporaryText;
@@ -197,13 +219,8 @@ function clearWorkingData() {
   document.querySelector('input[name="groupMode"][value="groups"]').checked = true;
   allowTopicReuse.checked = false;
   rosterImage.value = '';
-  currentResults = [];
-  lastRun = null;
-  resultsContainer.replaceChildren();
-  resultsSection.hidden = true;
-  resultsSummary.textContent = '';
-  shuffleShout.textContent = '';
-  shuffleShout.classList.remove('bounce');
+  clearResults();
+  clearShout();
   ocrStatus.textContent = 'Choose a clear photo of a roster. OCR runs only on this device.';
   ocrStatus.classList.remove('status-success');
   clearError();
@@ -279,7 +296,7 @@ randomizeButton.addEventListener('click', () => {
   try {
     runAll();
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -287,7 +304,7 @@ rerollAllButton.addEventListener('click', () => {
   try {
     runAll({ scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -303,7 +320,7 @@ rerollMembersButton.addEventListener('click', () => {
     }));
     renderResults(currentResults, { scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 
@@ -316,7 +333,7 @@ rerollTopicsButton.addEventListener('click', () => {
     currentResults = assignTopics(membersOnly, lastRun.topics, lastRun.allowReuse);
     renderResults(currentResults, { scroll: false });
   } catch (error) {
-    showError(error.message);
+    showValidationError(error.message);
   }
 });
 

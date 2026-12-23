@@ -24,6 +24,10 @@ const results = document.querySelector('#results');
 const shout = document.querySelector('#shuffleShout');
 const randomizeButton = document.querySelector('#randomizeButton');
 
+let celebrate = () => {};
+let stopConfetti = () => {};
+let rollTimer = 0;
+
 if (!reduceMotion && canvas && results) {
   const ctx = canvas.getContext('2d');
   let particles = [];
@@ -89,26 +93,24 @@ if (!reduceMotion && canvas && results) {
     }
   };
 
-  const celebrate = () => {
+  stopConfetti = () => {
+    if (rafId) window.cancelAnimationFrame(rafId);
+    rafId = 0;
+    particles = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  celebrate = () => {
     const w = window.innerWidth;
     burst(w / 2, window.innerHeight * 0.18, 90);
     burst(w * 0.2, window.innerHeight * 0.3, 35);
     burst(w * 0.8, window.innerHeight * 0.3, 35);
   };
-
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      if (mutation.addedNodes.length > 0) {
-        celebrate();
-        break;
-      }
-    }
-  });
-  observer.observe(results, { childList: true });
 }
 
 const sayShout = () => {
   if (!shout) return;
+  shout.hidden = false;
   shout.textContent = SHOUTS[(Math.random() * SHOUTS.length) | 0];
   shout.classList.remove('bounce');
   void shout.offsetWidth;
@@ -120,15 +122,37 @@ const rollDice = () => {
   randomizeButton.classList.remove('rolling');
   void randomizeButton.offsetWidth;
   randomizeButton.classList.add('rolling');
-  window.setTimeout(() => randomizeButton.classList.remove('rolling'), 700);
+  if (rollTimer) window.clearTimeout(rollTimer);
+  rollTimer = window.setTimeout(() => {
+    rollTimer = 0;
+    randomizeButton.classList.remove('rolling');
+  }, 700);
 };
 
-for (const id of ['#randomizeButton', '#rerollAllButton', '#rerollMembersButton', '#rerollTopicsButton']) {
-  const button = document.querySelector(id);
-  if (button) {
-    button.addEventListener('click', () => {
-      rollDice();
-      sayShout();
-    });
-  }
+// Called when a validation error (or a reset) clears the results: stop any
+// celebration still running from the previous valid roll.
+export function stopCelebration() {
+  stopConfetti();
+  if (rollTimer) window.clearTimeout(rollTimer);
+  rollTimer = 0;
+  if (randomizeButton) randomizeButton.classList.remove('rolling');
+}
+
+if (results) {
+  const observer = new MutationObserver((mutations) => {
+    // Results cleared (validation error or reset): never celebrate them.
+    if (results.children.length === 0) {
+      stopCelebration();
+      return;
+    }
+    for (const mutation of mutations) {
+      if (mutation.addedNodes.length > 0) {
+        rollDice();
+        sayShout();
+        celebrate();
+        break;
+      }
+    }
+  });
+  observer.observe(results, { childList: true });
 }
