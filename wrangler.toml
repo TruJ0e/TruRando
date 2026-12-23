@@ -1,0 +1,8 @@
+name = "trujoe-trurando"
+main = "cloudflare/worker.mjs"
+compatibility_date = "2026-12-01"
+routes = [ { pattern = "trurando.trujoedigital.com/*", zone_name = "trujoedigital.com" } ]
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
