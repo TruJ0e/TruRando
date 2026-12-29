@@ -6,7 +6,9 @@ const sourceFiles = ['index.html', 'js/app.js', 'js/randomizer.js', 'js/ocr.js',
 // (footer brand link) without tripping the gate.
 // https://schema.org is allowlisted as the JSON-LD @context vocabulary
 // identifier — it is never fetched by the browser, only read by crawlers.
-const allowedExternalDomains = ['https://trujoedigital.com', 'https://schema.org'];
+// https://trurando.trujoedigital.com is allowlisted for canonical / Open Graph
+// metadata on TruRando's own origin (never fetched by the browser).
+const allowedExternalDomains = ['https://trujoedigital.com', 'https://trurando.trujoedigital.com', 'https://schema.org'];
 const forbidden = [
   ['localStorage', /\blocalStorage\b/],
   ['sessionStorage', /\bsessionStorage\b/],

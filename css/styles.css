@@ -401,6 +401,18 @@ h2 {
   box-shadow: 1px 1px 0 var(--ink);
 }
 
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+button:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
 .mini-button {
   padding: 7px 11px;
   font-size: 0.8rem;
@@ -727,37 +739,43 @@ input[type="checkbox"] {
 
 .group-card:nth-child(6n + 1) {
   --tilt: -1.4deg;
-  --accent: var(--pink);
+  --accent: #d91b60;
+  --pill-ink: #ffffff;
   animation-delay: 0.02s;
 }
 
 .group-card:nth-child(6n + 2) {
   --tilt: 1.1deg;
-  --accent: var(--blue);
+  --accent: #1d56e0;
+  --pill-ink: #ffffff;
   animation-delay: 0.08s;
 }
 
 .group-card:nth-child(6n + 3) {
   --tilt: -0.8deg;
   --accent: var(--teal);
+  --pill-ink: var(--ink);
   animation-delay: 0.14s;
 }
 
 .group-card:nth-child(6n + 4) {
   --tilt: 1.5deg;
   --accent: var(--orange);
+  --pill-ink: var(--ink);
   animation-delay: 0.2s;
 }
 
 .group-card:nth-child(6n + 5) {
   --tilt: -1.1deg;
-  --accent: var(--purple);
+  --accent: #6d28d9;
+  --pill-ink: #ffffff;
   animation-delay: 0.26s;
 }
 
 .group-card:nth-child(6n + 6) {
   --tilt: 0.9deg;
   --accent: #84cc16;
+  --pill-ink: var(--ink);
   animation-delay: 0.32s;
 }
 
@@ -798,10 +816,9 @@ input[type="checkbox"] {
   border: 2px solid var(--ink);
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--pill-ink, #fff);
   font-weight: 800;
   font-size: 0.85rem;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .group-card ul {
@@ -889,6 +906,12 @@ input[type="checkbox"] {
 
   .button-row button {
     flex: 1 1 132px;
+    min-height: 44px;
+  }
+
+  .tab-button,
+  .mini-button {
+    min-height: 44px;
   }
 
   .panel {

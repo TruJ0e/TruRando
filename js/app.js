@@ -45,6 +45,7 @@ const imagePanel = document.querySelector('#imagePanel');
 let currentResults = [];
 let lastRun = null;
 let ocrBusy = false;
+const flashTimers = new WeakMap();
 
 function getGroupMode() {
   return document.querySelector('input[name="groupMode"]:checked').value;
@@ -130,11 +131,17 @@ function showValidationError(message) {
 }
 
 async function flashButton(button, temporaryText) {
-  const originalText = button.textContent;
+  if (!button.dataset.originalLabel) {
+    button.dataset.originalLabel = button.textContent;
+  }
+  const existing = flashTimers.get(button);
+  if (existing) window.clearTimeout(existing);
   button.textContent = temporaryText;
-  window.setTimeout(() => {
-    button.textContent = originalText;
+  const timer = window.setTimeout(() => {
+    flashTimers.delete(button);
+    button.textContent = button.dataset.originalLabel;
   }, 1200);
+  flashTimers.set(button, timer);
 }
 
 function createGroupCard(group, index) {
@@ -186,12 +193,15 @@ function createGroupCard(group, index) {
 function renderResults(groups, { scroll = true } = {}) {
   resultsContainer.replaceChildren(...groups.map(createGroupCard));
   resultsSummary.textContent = summarizeGroups(groups);
+  const hasTopics = Boolean(lastRun?.topics?.length);
+  rerollTopicsButton.disabled = !hasTopics;
+  rerollTopicsButton.setAttribute('aria-disabled', String(!hasTopics));
   resultsSection.hidden = false;
 
   if (scroll) resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function switchTab(tab) {
+function switchTab(tab, { focus = false } = {}) {
   const showPaste = tab === 'paste';
   pastePanel.hidden = !showPaste;
   imagePanel.hidden = showPaste;
@@ -200,6 +210,8 @@ function switchTab(tab) {
     const active = button.dataset.tab === tab;
     button.classList.toggle('active', active);
     button.setAttribute('aria-selected', String(active));
+    button.setAttribute('tabindex', active ? '0' : '-1');
+    if (active && focus) button.focus();
   });
 }
 
@@ -263,12 +275,31 @@ async function processImage(file) {
 namesInput.addEventListener('input', updateNameInfo);
 groupValue.addEventListener('input', updateGroupPreview);
 
+for (const field of [namesInput, topicsInput]) {
+  field.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      randomizeButton.click();
+    }
+  });
+}
+
 document.querySelectorAll('input[name="groupMode"]').forEach((radio) => {
   radio.addEventListener('change', updateGroupLabel);
 });
 
-tabButtons.forEach((button) => {
+tabButtons.forEach((button, index) => {
   button.addEventListener('click', () => switchTab(button.dataset.tab));
+  button.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabButtons.length - 1
+        : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length;
+    switchTab(tabButtons[nextIndex].dataset.tab, { focus: true });
+  });
 });
 
 rosterImage.addEventListener('change', () => processImage(rosterImage.files?.[0]));
