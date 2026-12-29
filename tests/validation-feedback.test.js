@@ -440,3 +440,73 @@ test('copy failure keeps results visible', async (t) => {
     assert.equal(env.byId.get('#results').children.length, 3, 'copy failure must keep group cards');
   });
 });
+
+test('rerollTopicsButton disables when no topics are provided and re-enables with topics', async () => {
+  await withEnv(async () => {
+    env.byId.get('#names').value = 'Alice\nBob\nCara\nDan';
+    env.byId.get('#topics').value = '';
+    env.groupsRadio.checked = true;
+    env.sizeRadio.checked = false;
+    env.byId.get('#groupValue').value = '2';
+    env.byId.get('#randomizeButton').click();
+    await flushMicrotasks();
+
+    assert.equal(env.byId.get('#rerollTopicsButton').disabled, true, 'reroll topics must be disabled without topics');
+    assert.equal(env.byId.get('#rerollTopicsButton').getAttribute('aria-disabled'), 'true');
+
+    env.byId.get('#topics').value = 'Alpha\nBeta';
+    env.byId.get('#randomizeButton').click();
+    await flushMicrotasks();
+
+    assert.equal(env.byId.get('#rerollTopicsButton').disabled, false, 'reroll topics must be enabled with topics');
+    assert.equal(env.byId.get('#rerollTopicsButton').getAttribute('aria-disabled'), 'false');
+  });
+});
+
+test('Ctrl+Enter in names textarea triggers randomization and rapid double-click copy restores original label', async () => {
+  await withEnv(async () => {
+    const callbacks = [];
+    const origSetTimeout = env.windowMock.setTimeout;
+    const origClearTimeout = env.windowMock.clearTimeout;
+    const origNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText: async () => {} } }
+    });
+    env.windowMock.setTimeout = (fn) => {
+      callbacks.push(fn);
+      return callbacks.length;
+    };
+    env.windowMock.clearTimeout = (id) => {
+      callbacks[id - 1] = null;
+    };
+    try {
+      env.byId.get('#names').value = 'Alice\nBob\nCara\nDan';
+      env.byId.get('#topics').value = '';
+      env.byId.get('#groupValue').value = '2';
+      env.byId.get('#names').dispatchEvent('keydown', { ctrlKey: true, key: 'Enter' });
+      await flushMicrotasks();
+      assert.equal(env.byId.get('#results').children.length, 2, 'Ctrl+Enter should randomize groups');
+
+      const copyBtn = env.byId.get('#copyButton');
+      copyBtn.textContent = 'Copy all';
+      delete copyBtn.dataset.originalLabel;
+      copyBtn.click();
+      await flushMicrotasks();
+      assert.equal(copyBtn.textContent, 'Copied');
+      // Rapid second click while still showing "Copied"
+      copyBtn.click();
+      await flushMicrotasks();
+      assert.equal(copyBtn.textContent, 'Copied');
+      for (const fn of callbacks) {
+        if (typeof fn === 'function') fn();
+      }
+      assert.equal(copyBtn.textContent, 'Copy all', 'rapid double-click must restore original button label');
+    } finally {
+      env.windowMock.setTimeout = origSetTimeout;
+      env.windowMock.clearTimeout = origClearTimeout;
+      if (origNavigator) Object.defineProperty(globalThis, 'navigator', origNavigator);
+      else delete globalThis.navigator;
+    }
+  });
+});

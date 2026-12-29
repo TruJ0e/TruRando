@@ -4,9 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="TruRando privately randomizes people into groups and assigns topics entirely in your browser.">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fff9f0">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TruRando — Free Private Random Group &amp; Topic Generator">
+  <meta property="og:description" content="Randomize people into balanced groups and assign topics entirely in your browser — no account, no ads, zero data uploaded.">
+  <meta property="og:url" content="https://trurando.trujoedigital.com/">
+  <meta name="twitter:card" content="summary">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>TruRando</title>
+  <title>TruRando — Free Private Random Group Generator</title>
+  <link rel="canonical" href="https://trurando.trujoedigital.com/">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/styles.css">
   <script src="vendor/tesseract/tesseract.min.js" defer></script>
   <script type="application/ld+json">
@@ -113,17 +122,17 @@
       </div>
 
       <div class="input-tabs" role="tablist" aria-label="Ways to add people">
-        <button class="tab-button active" type="button" role="tab" aria-selected="true" data-tab="paste">Paste names</button>
-        <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="image">Upload picture</button>
+        <button id="tab-paste" class="tab-button active" type="button" role="tab" aria-selected="true" aria-controls="pastePanel" tabindex="0" data-tab="paste">Paste names</button>
+        <button id="tab-image" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="imagePanel" tabindex="-1" data-tab="image">Upload picture</button>
       </div>
 
-      <div id="pastePanel" class="tab-panel">
+      <div id="pastePanel" class="tab-panel" role="tabpanel" aria-labelledby="tab-paste">
         <label for="names">Names <span class="optional-label">paste or dictate — new lines, commas, or periods all work; list numbers and worksheet extras are cleaned up automatically</span></label>
         <textarea id="names" rows="11" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Alex Smith&#10;Jordan Lee&#10;Taylor Brown"></textarea>
         <p id="duplicateNotice" class="notice-text" hidden></p>
       </div>
 
-      <div id="imagePanel" class="tab-panel" hidden>
+      <div id="imagePanel" class="tab-panel" role="tabpanel" aria-labelledby="tab-image" hidden>
         <label id="uploadBox" class="upload-box" for="rosterImage">
           <strong>Choose or drop a roster picture</strong>
           <span>OCR runs in your browser using files served by TruRando. The picture is not uploaded for processing.</span>
